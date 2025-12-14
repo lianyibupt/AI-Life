@@ -4,7 +4,7 @@ import BaziForm from './components/BaziForm';
 import LifeKLineChart from './components/LifeKLineChart';
 import AnalysisResult from './components/AnalysisResult';
 import { UserInput, LifeDestinyResult } from './types';
-import { generateLifeAnalysis } from './services/geminiService';
+import { generateLifeAnalysis } from './services/aiService';
 import { API_STATUS } from './constants';
 import { Sparkles, AlertCircle, BookOpen, Key, Download, Twitter, Printer, Trophy } from 'lucide-react';
 

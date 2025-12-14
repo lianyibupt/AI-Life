@@ -167,7 +167,7 @@ export const generateLifeAnalysis = async (input: UserInput): Promise<LifeDestin
       },
     };
   } catch (error) {
-    console.error("Gemini/OpenAI API Error:", error);
+    console.error("AI API Error:", error);
     throw error;
   }
 };
