@@ -206,17 +206,6 @@ const App: React.FC = () => {
               <p className="text-xs text-gray-500 uppercase tracking-widest">Life Destiny K-Line</p>
             </div>
           </div>
-          <div className="flex items-center gap-6">
-            <a 
-              href="https://x.com/0xsakura666" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="hidden md:flex items-center gap-2 text-sm text-gray-500 font-medium bg-gray-100 hover:bg-gray-200 hover:text-indigo-600 px-3 py-1.5 rounded-full transition-all"
-            >
-               <Twitter className="w-4 h-4" />
-               基于 AI 大模型驱动 | 推特 @0xSakura666
-            </a>
-          </div>
         </div>
       </header>
 
