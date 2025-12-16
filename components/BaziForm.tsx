@@ -1,7 +1,9 @@
 
 import React, { useState, useMemo } from 'react';
 import { UserInput, Gender } from '../types';
-import { Loader2, Sparkles, AlertCircle, TrendingUp, Settings } from 'lucide-react';
+import { Loader2, Sparkles, AlertCircle, TrendingUp, Settings, Calculator } from 'lucide-react';
+import { calculateBazi } from '../services/calculateBaziService';
+import { BaziCalculationResult } from '../services/calculateBaziService';
 
 interface BaziFormProps {
   onSubmit: (data: UserInput) => void;
@@ -12,6 +14,7 @@ const BaziForm: React.FC<BaziFormProps> = ({ onSubmit, isLoading }) => {
   const [formData, setFormData] = useState<UserInput>({
     name: '',
     gender: Gender.MALE,
+    birthDate: new Date(),
     birthYear: '',
     yearPillar: '',
     monthPillar: '',
@@ -24,6 +27,11 @@ const BaziForm: React.FC<BaziFormProps> = ({ onSubmit, isLoading }) => {
     apiKey: '',
   });
 
+  // 新的状态：存储出生日期时间选择器的值
+  const [birthDateTime, setBirthDateTime] = useState<string>(new Date().toISOString().slice(0, 16));
+  const [isCalculating, setIsCalculating] = useState<boolean>(false);
+  const [calculateError, setCalculateError] = useState<string | null>(null);
+
   const [formErrors, setFormErrors] = useState<{modelName?: string, apiBaseUrl?: string, apiKey?: string}>({});
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -32,6 +40,38 @@ const BaziForm: React.FC<BaziFormProps> = ({ onSubmit, isLoading }) => {
     // Clear error when user types
     if (name === 'apiBaseUrl' || name === 'apiKey' || name === 'modelName') {
       setFormErrors(prev => ({ ...prev, [name]: undefined }));
+    }
+  };
+
+  // 处理八字自动计算
+  const handleCalculateBazi = async () => {
+    setIsCalculating(true);
+    setCalculateError(null);
+    
+    try {
+      // 将日期时间字符串转换为包含秒的格式
+      const dateWithSeconds = `${birthDateTime}:00`;
+      
+      // 调用八字计算服务
+      const result: BaziCalculationResult = await calculateBazi(dateWithSeconds, formData.gender);
+      
+      // 更新表单数据
+      setFormData(prev => ({
+        ...prev,
+        birthDate: new Date(dateWithSeconds), // 更新birthDate为Date对象
+        birthYear: result.birthDate.substring(0, 4),
+        yearPillar: result.yearPillar,
+        monthPillar: result.monthPillar,
+        dayPillar: result.dayPillar,
+        hourPillar: result.hourPillar,
+        startAge: result.startAge.toString(),
+        firstDaYun: result.firstDaYun,
+      }));
+    } catch (error) {
+      console.error('八字计算失败:', error);
+      setCalculateError(error instanceof Error ? error.message : '八字计算失败，请检查输入参数');
+    } finally {
+      setIsCalculating(false);
     }
   };
 
@@ -130,17 +170,60 @@ const BaziForm: React.FC<BaziFormProps> = ({ onSubmit, isLoading }) => {
           </div>
         </div>
 
-        {/* Four Pillars Manual Input */}
+        {/* 出生日期时间选择器 */}
         <div className="bg-amber-50 p-4 rounded-xl border border-amber-100">
           <div className="flex items-center gap-2 mb-3 text-amber-800 text-sm font-bold">
             <Sparkles className="w-4 h-4" />
-            <span>输入四柱干支 (必填)</span>
+            <span>出生日期时间 (用于自动计算八字)</span>
           </div>
           
-          {/* Birth Year Input - Added as requested */}
-          <div className="mb-4">
-             <label className="block text-xs font-bold text-gray-600 mb-1">出生年份 (阳历)</label>
-             <input
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <div className="col-span-2">
+              <label className="block text-xs font-bold text-gray-600 mb-1">选择出生日期时间</label>
+              <input
+                type="datetime-local"
+                value={birthDateTime}
+                onChange={(e) => setBirthDateTime(e.target.value)}
+                className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white"
+              />
+            </div>
+            
+            <div className="col-span-2">
+              <button
+                type="button"
+                onClick={handleCalculateBazi}
+                disabled={isCalculating}
+                className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold py-2.5 rounded-xl shadow-lg transform transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isCalculating ? (
+                  <>
+                    <Loader2 className="animate-spin h-4 w-4" />
+                    <span>正在计算...</span>
+                  </>
+                ) : (
+                  <>
+                    <Calculator className="h-4 w-4" />
+                    <span>自动计算八字</span>
+                  </>
+                )}
+              </button>
+            </div>
+            
+            {calculateError && (
+              <div className="col-span-2 bg-red-50 border border-red-200 rounded-lg p-2 text-xs text-red-600 flex items-center gap-1">
+                <AlertCircle className="w-3 h-3" />
+                <span>{calculateError}</span>
+              </div>
+            )}
+          </div>
+          
+          {/* 自动计算结果显示 (可手动修改) */}
+          <div className="mt-4 pt-4 border-t border-amber-200">
+            <div className="text-xs font-bold text-gray-600 mb-2">计算结果 (可手动调整)</div>
+            
+            <div className="mb-3">
+              <label className="block text-xs font-bold text-gray-600 mb-1">出生年份 (阳历)</label>
+              <input
                 type="number"
                 name="birthYear"
                 required
@@ -151,65 +234,66 @@ const BaziForm: React.FC<BaziFormProps> = ({ onSubmit, isLoading }) => {
                 placeholder="如: 1990"
                 className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white font-bold"
               />
-          </div>
+            </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1">年柱 (Year)</label>
-              <input
-                type="text"
-                name="yearPillar"
-                required
-                value={formData.yearPillar}
-                onChange={handleChange}
-                placeholder="如: 甲子"
-                className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1">月柱 (Month)</label>
-              <input
-                type="text"
-                name="monthPillar"
-                required
-                value={formData.monthPillar}
-                onChange={handleChange}
-                placeholder="如: 丙寅"
-                className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1">日柱 (Day)</label>
-              <input
-                type="text"
-                name="dayPillar"
-                required
-                value={formData.dayPillar}
-                onChange={handleChange}
-                placeholder="如: 戊辰"
-                className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1">时柱 (Hour)</label>
-              <input
-                type="text"
-                name="hourPillar"
-                required
-                value={formData.hourPillar}
-                onChange={handleChange}
-                placeholder="如: 壬戌"
-                className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1">年柱 (Year)</label>
+                <input
+                  type="text"
+                  name="yearPillar"
+                  required
+                  value={formData.yearPillar}
+                  onChange={handleChange}
+                  placeholder="如: 甲子"
+                  className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1">月柱 (Month)</label>
+                <input
+                  type="text"
+                  name="monthPillar"
+                  required
+                  value={formData.monthPillar}
+                  onChange={handleChange}
+                  placeholder="如: 丙寅"
+                  className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1">日柱 (Day)</label>
+                <input
+                  type="text"
+                  name="dayPillar"
+                  required
+                  value={formData.dayPillar}
+                  onChange={handleChange}
+                  placeholder="如: 戊辰"
+                  className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1">时柱 (Hour)</label>
+                <input
+                  type="text"
+                  name="hourPillar"
+                  required
+                  value={formData.hourPillar}
+                  onChange={handleChange}
+                  placeholder="如: 壬戌"
+                  className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none bg-white text-center font-serif-sc font-bold"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Da Yun Manual Input */}
+        {/* 大运排盘信息 (自动计算结果，可手动调整) */}
         <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100">
           <div className="flex items-center gap-2 mb-3 text-indigo-800 text-sm font-bold">
             <TrendingUp className="w-4 h-4" />
-            <span>大运排盘信息 (必填)</span>
+            <span>大运排盘信息 (自动计算结果，可手动调整)</span>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>

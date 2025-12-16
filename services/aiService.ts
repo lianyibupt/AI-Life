@@ -38,10 +38,10 @@ export const generateLifeAnalysis = async (input: UserInput): Promise<LifeDestin
   }
 
   const genderStr = input.gender === Gender.MALE ? '男 (乾造)' : '女 (坤造)';
-  const startAgeInt = parseInt(input.startAge) || 1;
+  const startAgeInt = parseInt(input.startAge ?? "1") || 1;
   
   // Calculate Da Yun Direction accurately
-  const yearStemPolarity = getStemPolarity(input.yearPillar);
+  const yearStemPolarity = getStemPolarity(input.yearPillar || "");
   let isForward = false;
 
   if (input.gender === Gender.MALE) {
